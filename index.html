@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>식공동체 - 오늘의 식후 걷기</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">식공동체</p>
+        <h1 id="pageTitle">오늘의 식후 걷기</h1>
+      </div>
+      <button class="ghost small" onclick="showScreen('home')">홈으로</button>
+    </header>
+
+    <main>
+      <section id="login" class="screen active">
+        <div class="panel onboarding-card">
+          <p class="eyebrow">식공동체</p>
+          <h2>식공동체</h2>
+          <p class="onboarding-copy">식사 후 건강한 걷기 습관을 만들어 보세요.</p>
+          <div class="field-group">
+            <label for="nicknameInput">닉네임</label>
+            <input id="nicknameInput" type="text" placeholder="예: 효원러" autocomplete="nickname" />
+          </div>
+          <button onclick="handleLogin()">시작하기</button>
+        </div>
+      </section>
+
+      <section id="onboarding" class="screen">
+        <div class="panel onboarding-card">
+          <p class="eyebrow">맞춤 안내 준비</p>
+          <h2 id="welcomeName">반가워요</h2>
+          <p class="onboarding-copy">간단한 질문에 답하면 이후 맞춤형 식후 걷기 안내로 확장할 수 있어요.</p>
+          <div id="onboardingQuestions" class="question-list"></div>
+          <button id="onboardingStartBtn" onclick="finishOnboarding()" disabled>시작하기</button>
+        </div>
+      </section>
+
+      <section id="home" class="screen">
+        <div class="status-card hero-card">
+          <div class="hero-copy">
+            <p class="muted" id="todayText"></p>
+            <h2 id="todayStatus">아직 식후 걷기 미완료</h2>
+            <p class="hint">하루 한 번만 실천해도 오늘의 달성으로 기록돼요.</p>
+          </div>
+          <div class="streak-box">
+            <span id="streakDays">0</span>
+            <small>연속 달성일</small>
+          </div>
+        </div>
+
+        <div class="health-tip">오늘의 한 끼를 기록하고, 식후 10~20분 걷기로 연결해보세요.</div>
+
+        <section class="mini-stats">
+          <div class="mini-card">
+            <span class="mini-label">오늘 식단</span>
+            <strong id="mealCount">0/3</strong>
+          </div>
+          <div class="mini-card">
+            <span class="mini-label">오늘 걷기</span>
+            <strong id="walkDoneText">미완료</strong>
+          </div>
+          <div class="mini-card">
+            <span class="mini-label">이번 달</span>
+            <strong id="homeMonthCount">0일</strong>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="section-title">
+            <h3>오늘의 식단 기록</h3>
+            <span class="tag">아침 · 점심 · 저녁</span>
+          </div>
+          <div class="meal-grid" id="mealGrid"></div>
+        </section>
+
+        <section class="quick-actions action-grid">
+          <button class="action-tile" onclick="openRecommendWithoutMeal()"><span>✨</span><strong>코스 추천받기</strong></button>
+          <button class="action-tile secondary" onclick="openCoursesWithoutMeal()"><span>🗺️</span><strong>전체 코스 보기</strong></button>
+          <button class="action-tile secondary" onclick="showScreen('calendar')"><span>📅</span><strong>달력 기록 보기</strong></button>
+          <button class="action-tile secondary" onclick="showScreen('reward')"><span>🎁</span><strong>월간 보상 확인</strong></button>
+        </section>
+      </section>
+
+      <section id="mealDetail" class="screen">
+        <div class="panel">
+          <h2 id="mealTitle">식단 업로드</h2>
+          <div class="upload-box" id="uploadBox">
+            <input type="file" id="mealFile" class="file-input" accept="image/*" />
+            <label class="upload-button" for="mealFile">식단 사진 업로드</label>
+            <p class="muted">실제 분석이 아닌 프로토타입용 업로드 기능입니다.</p>
+          </div>
+          <img id="mealPreview" class="meal-preview hidden" alt="업로드한 식단 사진" />
+          <div class="diet-input-card">
+            <label for="mealTextInput">먹은 음식 적기</label>
+            <textarea id="mealTextInput" rows="3" placeholder="예: 김밥, 라면, 닭가슴살 샐러드"></textarea>
+            <button onclick="saveMealTextAndAnalyze()">AI 식단 분석</button>
+          </div>
+        </div>
+
+        <div class="panel advice-card hidden" id="adviceCard">
+          <h3>식단 분석 안내</h3>
+          <div id="dietAnalysisResult" class="analysis-result"></div>
+          <p id="bloodAdviceText" class="random-message">식단을 입력하면 맞춤 건강 안내가 표시됩니다.</p>
+          <p class="hint">GI 지수와 혈당 반응은 참고용 정보이며, 실제 혈당 반응은 식사량과 조리법에 따라 달라질 수 있어요.</p>
+          <button onclick="openRecommendForMeal(selectedMeal)">식후 걷기 시작하기</button>
+        </div>
+      </section>
+
+
+      <section id="mealSelect" class="screen">
+        <div class="panel">
+          <h2>어느 식후 걷기로 기록할까요?</h2>
+          <p class="muted">아침, 점심, 저녁 중 하나를 선택하면 해당 끼니의 식후 걷기 기록으로 저장됩니다.</p>
+          <div class="meal-select-list">
+            <button onclick="selectMealAndContinue('아침')">아침 식후 걷기</button>
+            <button onclick="selectMealAndContinue('점심')">점심 식후 걷기</button>
+            <button onclick="selectMealAndContinue('저녁')">저녁 식후 걷기</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="recommend" class="screen">
+        <div class="panel">
+          <h2>오늘은 어떤 코스로 걸어볼까요?</h2>
+          <p class="muted">원하는 걷기 분위기를 선택하면 대표 코스 중 하나를 추천해요.</p>
+          <div class="choice-list" id="choiceList"></div>
+        </div>
+        <div class="panel hidden" id="recommendResult"></div>
+      </section>
+
+      <section id="courses" class="screen">
+        <div class="panel">
+          <div class="section-title">
+            <h2>전체 코스 보기</h2>
+            <span class="tag">대표 7개 코스</span>
+          </div>
+          <div class="course-list" id="courseList"></div>
+        </div>
+      </section>
+
+      <section id="walk" class="screen">
+        <div class="panel">
+          <h2 id="walkCourseName">코스 인증</h2>
+          <p id="walkCourseInfo" class="muted"></p>
+          <div class="map-card">
+            <div id="courseMap"></div>
+            <p class="map-hint">지도에는 인증 스팟과 약 45m 인증 가능 범위가 표시됩니다. 실제 위치 인식은 GPS 오차에 따라 달라질 수 있습니다.</p>
+          </div>
+          <p class="hint">각 인증 스팟 주변에서 위치 인증을 하면 완료 버튼이 활성화됩니다.</p>
+          <div id="spotList" class="spot-list"></div>
+          <button id="completeWalkBtn" class="hidden" onclick="completeWalk()">오늘 식후 걷기 완료하기</button>
+        </div>
+      </section>
+
+      <section id="calendar" class="screen">
+        <div class="panel">
+          <div class="section-title">
+            <h2>나의 식후 걷기 기록</h2>
+            <span class="tag" id="monthProgress">0 / 30일</span>
+          </div>
+          <div class="calendar-controls">
+            <button class="secondary small" onclick="changeCalendarMonth(-1)">이전달</button>
+            <strong id="calendarMonthLabel">이번 달</strong>
+            <button class="secondary small" onclick="changeCalendarMonth(1)">다음달</button>
+          </div>
+          <div class="calendar-summary">
+            <div><strong id="monthCount">0일</strong><small>선택한 달 달성일</small></div>
+            <div><strong id="calendarStreak">0일</strong><small>연속 달성일</small></div>
+          </div>
+          <div class="calendar-weekdays" aria-hidden="true">
+            <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+          </div>
+          <div class="calendar" id="calendarGrid"></div>
+          <div id="dateDetail" class="date-detail">날짜를 선택하면 기록이 표시됩니다.</div>
+        </div>
+      </section>
+
+      <section id="reward" class="screen">
+        <div class="panel reward-card">
+          <h2>월간 챌린지</h2>
+          <p>한 달 동안 매일 1회 이상 식후 걷기를 실천하면 카페 쿠폰을 받을 수 있어요.</p>
+          <div class="progress-wrap">
+            <div class="progress-bar"><span id="rewardProgressBar"></span></div>
+            <p id="rewardProgressText">0 / 30일 달성</p>
+          </div>
+          <div class="coupon">
+            <span>☕</span>
+            <div>
+              <strong>카페 쿠폰</strong>
+              <p>저당·무가당 음료 선택과 연결할 수 있어요.</p>
+            </div>
+          </div>
+
+          <div class="ranking-card">
+            <div class="section-title">
+              <h3>이번 달 가장 많이 걸은 코스</h3>
+              <span class="tag">TOP 3</span>
+            </div>
+            <div id="courseRanking" class="rank-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="shareModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="modal-card share-card">
+        <button class="modal-close" onclick="closeShareCard()" aria-label="닫기">×</button>
+        <p class="eyebrow">공유 카드</p>
+        <h2 id="shareTitle">식후 걷기 완료!</h2>
+        <div id="shareCardBody" class="share-card-body"></div>
+        <div class="share-actions">
+          <button onclick="shareCurrentText()">공유하기</button>
+          <button class="secondary" onclick="showScreen('reward'); closeShareCard();">보상 확인</button>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav">
+      <button data-nav="home" onclick="showScreen('home')"><span>🏠</span><small>홈</small></button>
+      <button data-nav="courses" onclick="openCoursesWithoutMeal()"><span>🗺️</span><small>코스</small></button>
+      <button data-nav="calendar" onclick="showScreen('calendar')"><span>📅</span><small>달력</small></button>
+      <button data-nav="reward" onclick="showScreen('reward')"><span>🎁</span><small>보상</small></button>
+    </nav>
+  </div>
+
+  <script src="script.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</body>
+</html>
